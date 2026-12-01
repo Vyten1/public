@@ -4169,7 +4169,7 @@ function pocket(cx, cy, cz, r, lineT, chance, seed) { // a hidden hole in the ro
 function hiddenBox(x, y, z, seed) { pocket(x, y + 1, z, 1.7, [LAMP, CRYSTAL, ORE_GOLD, ORE_EN], 0.25, seed); set(x, y, z, ROCK); secretAt(x, y, z); } // a small cave with a hidden box (no rune stones: you find it by digging)
 function fetchLevel(o) { // a mission where you collect some things, then fly home
   const left = () => (LS.items || []).filter((q) => q.kind === 'cell' && !q.got);
-  return Object.assign({ fresh: true, retired: ON_PAGES, noArtifactWin: true, saucers: [], sc: [0, 0, 0], mix: { biter: 60, spitter: 40 },
+  return Object.assign({ fresh: true, noArtifactWin: true, saucers: [], sc: [0, 0, 0], mix: { biter: 60, spitter: 40 },
     update: (dt) => { if (!left().length && atShip()) winAll(); if (o.upd) o.upd(dt); },
     hud: () => { const n = cellsGot(); return n >= o.need ? ['To the ship', ''] : [o.main, `${n}/${o.need}`]; },
     target: () => { const l = left(); return l.length ? nearest(l.map((q) => q.p)) : ship.position; }, home: () => !left().length,
@@ -4407,7 +4407,7 @@ LEVELS.push(
   fetchLevel({ name: 'Sky orchard', gen: genOrchard, secrets: () => { hiddenBox(-3, -4, 3, 51); hiddenBox(2, 19, -24, 52); hiddenBox(-2, 8, 17, 53); }, setup: setupOrchard, need: 4, what: 'Star seeds', main: 'Star seeds',
     items: () => [...(ORCH.core ? [{ kind: 'pcore', p: new V3(...ORCH.core) }] : []), { kind: 'cell', label: 'Star seed', p: new V3(0.5, 23.6, -24.5) }, { kind: 'cell', label: 'Star seed', p: new V3(20.5, 1.5, 3.5) },
       { kind: 'cell', label: 'Star seed', p: new V3(0.5, 5, 27.5) }, { kind: 'cell', label: 'Star seed', p: new V3(-18.5, -1.4, -1.5) }] }),
-  Object.assign({ name: 'Frozen forge', fresh: true, retired: ON_PAGES, gen: genForge, setup: setupForge, update: updForge, canWin: () => cellsGot() >= 3,
+  Object.assign({ name: 'Frozen forge', fresh: true, gen: genForge, setup: setupForge, update: updForge, canWin: () => cellsGot() >= 3,
     hud: () => { const n = cellsGot(); return n < 3 ? ['Fire cores', `${n}/3`] : carrying ? ['To the ship', ''] : ['The forge is open', 'Artifact']; },
     target: () => { const l = (LS.items || []).filter((q) => q.kind === 'cell' && !q.got); if (l.length) return nearest(l.map((q) => q.p));
       if (carrying && player.pos.y < -4 && SPEC.warpIn.length) return nearest(SPEC.warpIn.map((q) => new V3(q.x + 0.5, q.y + 1.2, q.z + 0.5))); return null; }, // with the artifact deep down: the marker shows the teleporter
@@ -4810,7 +4810,7 @@ LEVELS.push(
       { kind: 'cell', label: 'Relay cell', col: 0xffc23a, p: new V3(26.5, 16.6, -9.5) },
       { kind: 'cell', label: 'Relay cell', col: 0xffc23a, p: new V3(0.5, -21.4, 0.5) },
       { kind: 'cell', label: 'Relay cell', col: 0xffc23a, p: new V3(-4.5, 21.6, -16.5) }] }),
-  { name: 'Space elevator', fresh: true, v2: true, ladderCost: 3, retired: ON_PAGES, gen: genElevator2, setup: setupElevator2, update: updElevator2,
+  { name: 'Space elevator', fresh: true, v2: true, ladderCost: 3, gen: genElevator2, setup: setupElevator2, update: updElevator2,
     hud: () => (carrying ? ['To the ship', ''] : ['To the top', `${(LS.cp || 0) + 1}/${EV.cps.length}`]),
     target: () => (carrying ? (player.pos.y > 18 && SPEC.warpIn.length ? nearest(SPEC.warpIn.map((q) => new V3(q.x + 0.5, q.y + 1.2, q.z + 0.5))) : ship.position) : new V3(EV.art[0] + 0.5, EV.art[1] + 0.5, EV.art[2] + 0.5)),
     markers: () => (carrying ? [] : [new V3(EV.art[0] + 0.5, EV.art[1] + 0.5, EV.art[2] + 0.5)]),
@@ -5135,7 +5135,7 @@ LEVELS.push(
   fetchLevel({ name: 'Old mine', gen: genMine, setup: setupMine, need: 4, main: 'Gems', ladderCost: 3, upd: updMine,
     secrets: () => { hiddenBox(-14, -2, 10, 5110); hiddenBox(10, -18, 14, 5111); hiddenBox(-10, -14, -12, 5112); },
     items: () => [...coreItems('Gem', 0xff5ad8, [[4.5, -10.4, 5.5], [15.5, -10.4, -12.5], [15.5, 4.6, 5.5], [-4.5, -10.4, 14.5]]), { kind: 'rocket', p: new V3(3.5, -10.4, 6.5) }] }),
-  Object.assign({ name: 'Dead dock', fresh: true, retired: ON_PAGES, gen: genDock, setup: setupDock, update: updDock, canWin: () => cellsGot() >= 3,
+  Object.assign({ name: 'Dead dock', fresh: true, gen: genDock, setup: setupDock, update: updDock, canWin: () => cellsGot() >= 3,
     hud: () => { const n = cellsGot(); return n < 3 ? ['Keycards', `${n}/3`] : carrying ? ['To the ship', ''] : ['The vault is open', 'Artifact']; },
     target: () => { const l = (LS.items || []).filter((q) => q.kind === 'cell' && !q.got); if (l.length) return nearest(l.map((q) => q.p)); return carrying ? ship.position : new V3(13.5, 1.5, 0.5); },
     markers: () => (LS.items || []).filter((q) => q.kind === 'cell' && !q.got).map((q) => q.p),
@@ -6427,8 +6427,11 @@ const lvGroup = (i) => { const l = LEVELS[i]; if (!l) return 'v2'; if (l.bench |
 /* v2.93: a code in front of each name: a1..a18 (legacy), b1.. (new v2), test_name (tests). Fixed by the order in LEVELS */
 const lvCode = (i) => { const l = LEVELS[i]; if (!l) return ''; const g = lvGroup(i); if (g === 'test') return 'test_' + l.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/_$/, ''); let n = 0; for (let k = 0; k <= i; k++) if (lvGroup(k) === g) n++; return (g === 'legacy' ? 'a' : 'b') + n; };
 const lvTitle = (i) => { const l = LEVELS[i]; if (!l) return ''; return lvGroup(i) === 'test' ? lvCode(i) : lvCode(i) + ' ' + l.name; }, lvTitleOf = (l) => (l && LEVELS.includes(l) ? lvTitle(LEVELS.indexOf(l)) : l ? l.name : '');
+if (ON_PAGES) LEVELS.forEach((l, i) => { if (lvGroup(i) === 'test') l.retired = true; }); /* v2.93: the public page shows legacy + new v2; test levels only in the test build */
 const soloAll = () => LEVELS.map((_, i) => i).filter((i) => !LEVELS[i].coop && !LEVELS[i].retired);
-const soloList = () => { const g = pickLv >= 0 && LEVELS[pickLv] ? lvGroup(pickLv) : pickGrp; return soloAll().filter((i) => lvGroup(i) === g); };
+const soloList = () => { const g = pickLv >= 0 && LEVELS[pickLv] ? lvGroup(pickLv) : pickGrp, l = soloAll().filter((i) => lvGroup(i) === g); return l.length ? l : soloAll(); }; /* (an empty group: all missions, never none) */
+if (pickLv >= 0 && (!LEVELS[pickLv] || LEVELS[pickLv].retired || LEVELS[pickLv].coop)) pickLv = -1; /* an old save can point to a hidden mission */
+if (!soloAll().some((i) => lvGroup(i) === pickGrp)) pickGrp = 'v2';
 function newRun() {
   const solo = soloList();
   const pick = NET && NET.host ? (pickCoop >= 0 && LEVELS[pickCoop] ? pickCoop : -1) : solo.includes(pickLv) ? pickLv : -1; // co-op: the host's pick, or random
