@@ -4591,7 +4591,7 @@ function shipCam(cam) { // third person: behind the ship, looking where you look
   const h = raycast(focus, back, 13); const dist = h ? Math.max(3, h.t - 0.6) : 13;
   cam.position.copy(focus).addScaledVector(back, dist); cam.lookAt(focus.clone().addScaledVector(D, 10));
 }
-LEVELS.push({ name: 'Ship test', checkNote: 'you fly the ship there', fresh: true, retired: ON_PAGES, noArtifactWin: true, dims: SHIP_DIMS, gen: genShipTest, setup: setupShipTest, update: updShipTest, cam: shipCam,
+LEVELS.push({ name: 'Ship test', checkNote: 'you fly the ship there', fresh: true, noArtifactWin: true, dims: SHIP_DIMS, gen: genShipTest, setup: setupShipTest, update: updShipTest, cam: shipCam,
   flying: () => !!(LS.fly && LS.fly.on), nearUse: () => !!(LS.fly && !LS.fly.on && player.pos.distanceTo(ship.position) < 5.5),
   seat: () => (LS.fly && LS.fly.on ? LS.fly.seat.copy(ship.position).add(new V3(0, -0.6, 0)) : null),
   key: (code) => { if (code === 'KeyV' && LS.fly && LS.fly.on) { setFlyMode(FLY_MODES[(FLY_MODES.indexOf(flyMode) + 1) % FLY_MODES.length]); return true; } return false; },
@@ -6008,7 +6008,7 @@ function updBench(C, dt) {
   while (B.bt >= 1) { B.bt--; const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 20;
     burst(new V3(player.pos.x + Math.cos(a) * r, player.pos.y + 1 + Math.random() * 4, player.pos.z + Math.sin(a) * r), [0xff8a3a, 0x7fd0ff, 0xb48cff][Math.floor(Math.random() * 3)], 14, 4); }
 }
-for (const C of BENCH) LEVELS.push({ name: C.name, fresh: true, retired: ON_PAGES, noArtifactWin: true, bench: true, dims: C.dims, view: C.view,
+for (const C of BENCH) LEVELS.push({ name: C.name, fresh: true, noArtifactWin: true, bench: true, dims: C.dims, view: C.view,
   gen: () => genBench(C), setup: () => setupBench(C), update: (dt) => updBench(C, dt),
   hud: () => { const B = LS.bench; return [`FPS ${B && B.fps ? B.fps : '…'}` + (qual.on ? ` · goal ${fpsSteps()[qual.tier]} · ${QS().name}` : ` · full · max ${qual.max}`), B ? `slowest ${B.slow} ms · ${aliens.length} aliens · ${B.faces}k faces drawn · ${Math.round(C.dims[0] * C.dims[2] / 1000)}k columns · view ${C.view}` : '']; },
   target: () => ship.position, markers: () => [], secrets: () => {}, bonus: () => ['Benchmark', 0] });
@@ -6165,7 +6165,7 @@ const run = { order: [0, 1, 2, 3, 4, 5, 6], i: 0 };
 // difficulty scales how many aliens come and how fast; pickLv -1 = all solo missions in random order; pickCoop: co-op panel choice
 const DIFF = [{ n: 'Easy', m: 0.6 }, { n: 'Normal', m: 1 }, { n: 'Hard', m: 1.6 }, { n: 'Insane', m: 2.4 }];
 let diff = 1, pickLv = -1, pickCoop = -1, pickGrp = 'v2'; // pickGrp: the group a random run uses (v2.92: legacy, v2, test)
-const VERSION = 'v2.93';
+const VERSION = 'v2.94';
 document.querySelectorAll('.ver').forEach((e) => { e.textContent = VERSION; });
 const cleanName = (n) => String(n || '').replace(/[^\p{L}\p{N} _.!?-]/gu, '').trim().slice(0, 12);
 let myName = cleanName(loadKey('name', ''));
@@ -6427,7 +6427,6 @@ const lvGroup = (i) => { const l = LEVELS[i]; if (!l) return 'v2'; if (l.bench |
 /* v2.93: a code in front of each name: a1..a18 (legacy), b1.. (new v2), test_name (tests). Fixed by the order in LEVELS */
 const lvCode = (i) => { const l = LEVELS[i]; if (!l) return ''; const g = lvGroup(i); if (g === 'test') return 'test_' + l.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/_$/, ''); let n = 0; for (let k = 0; k <= i; k++) if (lvGroup(k) === g) n++; return (g === 'legacy' ? 'a' : 'b') + n; };
 const lvTitle = (i) => { const l = LEVELS[i]; if (!l) return ''; return lvGroup(i) === 'test' ? lvCode(i) : lvCode(i) + ' ' + l.name; }, lvTitleOf = (l) => (l && LEVELS.includes(l) ? lvTitle(LEVELS.indexOf(l)) : l ? l.name : '');
-if (ON_PAGES) LEVELS.forEach((l, i) => { if (lvGroup(i) === 'test') l.retired = true; }); /* v2.93: the public page shows legacy + new v2; test levels only in the test build */
 const soloAll = () => LEVELS.map((_, i) => i).filter((i) => !LEVELS[i].coop && !LEVELS[i].retired);
 const soloList = () => { const g = pickLv >= 0 && LEVELS[pickLv] ? lvGroup(pickLv) : pickGrp, l = soloAll().filter((i) => lvGroup(i) === g); return l.length ? l : soloAll(); }; /* (an empty group: all missions, never none) */
 if (pickLv >= 0 && (!LEVELS[pickLv] || LEVELS[pickLv].retired || LEVELS[pickLv].coop)) pickLv = -1; /* an old save can point to a hidden mission */
