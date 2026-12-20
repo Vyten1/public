@@ -1,0 +1,361 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Room Camera</title>
+<style>
+:root{--bg:#0f1418;--fg:#e6edf3;--card:rgba(26,33,41,.82);--mute:#8b98a5;--acc:#4fd18a}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;position:fixed;inset:0}
+#ui{position:fixed;inset:0;pointer-events:none;background:transparent}
+#ui>*{pointer-events:auto}
+button{font:inherit;font-weight:600;padding:7px 10px;border-radius:8px;border:0;background:var(--card);color:var(--fg)}
+button.on{background:var(--fg);color:var(--bg)}
+#bar{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:5px;align-items:center;
+ padding:calc(6px + env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 6px max(8px,env(safe-area-inset-left,0px));pointer-events:none}
+#bar>*{pointer-events:auto}
+#hud{position:absolute;left:max(8px,env(safe-area-inset-left,0px));top:calc(48px + env(safe-area-inset-top,0px));font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums;
+ background:rgba(0,0,0,.45);padding:4px 7px;border-radius:6px;white-space:pre;pointer-events:none;line-height:1.45}
+#grid{position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(to right,transparent calc(33.333% - .5px),rgba(255,255,255,.45) calc(33.333% - .5px),rgba(255,255,255,.45) calc(33.333% + .5px),transparent calc(33.333% + .5px),transparent calc(66.666% - .5px),rgba(255,255,255,.45) calc(66.666% - .5px),rgba(255,255,255,.45) calc(66.666% + .5px),transparent calc(66.666% + .5px)),
+ linear-gradient(to bottom,transparent calc(33.333% - .5px),rgba(255,255,255,.45) calc(33.333% - .5px),rgba(255,255,255,.45) calc(33.333% + .5px),transparent calc(33.333% + .5px),transparent calc(66.666% - .5px),rgba(255,255,255,.45) calc(66.666% - .5px),rgba(255,255,255,.45) calc(66.666% + .5px),transparent calc(66.666% + .5px))}
+#bottom{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;
+ padding:0 max(14px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));pointer-events:none}
+.stick{width:min(118px,28vw);height:min(118px,28vw);border-radius:50%;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.25);position:relative;pointer-events:auto;touch-action:none;flex:none}
+.stick .knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(255,255,255,.55);pointer-events:none}
+.stick span{position:absolute;left:-20px;right:-20px;bottom:-2px;text-align:center;font-size:11px;color:rgba(255,255,255,.7);pointer-events:none;transform:translateY(100%)}
+#mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;margin:0 8px 6px}
+#mid>*{pointer-events:auto}
+#focalWrap{box-sizing:border-box;max-width:100%;display:flex;align-items:center;gap:6px;background:var(--card);padding:5px 9px;border-radius:20px;font:12px ui-monospace,monospace}
+#focal{width:min(34vw,170px);min-width:0;flex:1}
+#shutter{width:66px;height:66px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.35);background-clip:padding-box;padding:0}
+#shutter:active{transform:scale(.92)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#frozen{position:absolute;left:50%;top:calc(92px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--card);padding:8px 10px;border-radius:10px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:70%;background:#151b22;border-radius:14px 14px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+#sheet header{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid #2d3742}
+#sheet header b{flex:1}
+#list{overflow:auto;padding:8px 12px;touch-action:pan-y}
+.shot{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #222b34}
+.shot img,.shot .ph{width:96px;height:64px;object-fit:cover;border-radius:6px;background:#222b34;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px}
+.shot .t{flex:1;font-size:12px;color:var(--mute);line-height:1.4}.shot .t b{color:var(--fg);font-size:14px}
+#intro{position:absolute;inset:0;background:rgba(10,14,18,.9);display:flex;align-items:center;justify-content:center;padding:20px}
+#intro .box{max-width:440px;line-height:1.5}
+#intro h1{margin:0 0 6px;font-size:22px}
+#intro ul{padding-left:18px;margin:8px 0;color:#c4cfd9}
+#intro .st{font-size:13px;margin:10px 0 14px;padding:8px 10px;border-radius:8px;background:#1a2129}
+#bStart{padding:12px 22px;font-size:16px;background:var(--fg);color:var(--bg)}
+#toast{position:absolute;left:50%;bottom:calc(170px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:rgba(0,0,0,.75);padding:8px 12px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:85vw;text-align:center}
+.xr-only{display:none}
+body.xr .xr-only{display:inline-block}
+body.xr .no-xr{display:none!important}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="ui">
+ <div id="grid" hidden></div>
+ <div id="flash"></div>
+ <div id="bar">
+  <button id="bGyro" class="on no-xr">Gyro</button>
+  <button id="bAR" class="no-xr" hidden>AR walk</button>
+  <button id="bExitAR" class="xr-only">Exit AR</button>
+  <button class="xr-only bScale" data-s="1">1×</button>
+  <button class="xr-only bScale" data-s="2">2×</button>
+  <button class="xr-only bScale" data-s="4">4×</button>
+  <button id="bCenter">Face figure</button>
+  <button id="bGrid">Grid</button>
+  <button id="bAnim" class="on">Anim</button>
+  <button id="bShots">Shots <span id="nShots">0</span></button>
+ </div>
+ <div id="hud"></div>
+ <div id="frozen" hidden><span>Viewing <b id="frozenName"></b></span><button id="bResume" class="on">Continue from here</button></div>
+ <div id="bottom">
+  <div class="stick" id="stickL"><div class="knob"></div><span>move</span></div>
+  <div id="mid">
+   <label id="focalWrap" class="no-xr"><input type="range" id="focal" min="12" max="135" step="1" value="28"><span id="focalVal">28mm</span></label>
+   <button id="shutter" aria-label="Save shot"></button>
+  </div>
+  <div class="stick" id="stickR"><div class="knob"></div><span>up/down · turn</span></div>
+ </div>
+ <div id="sheet" hidden>
+  <header><b>Saved shots</b><button id="bCopy">Copy JSON</button><button id="bClear">Clear</button><button id="bClose">Close</button></header>
+  <div id="list"></div>
+ </div>
+ <div id="toast"></div>
+ <div id="intro"><div class="box">
+  <h1>Room Camera</h1>
+  <div>A tiny 3D room with one person in it. Use your phone as the camera and find a good shot.</div>
+  <ul>
+   <li><b>Gyro mode:</b> turn and tilt the phone to aim. Left stick moves you, right stick goes up/down and turns.</li>
+   <li><b>AR walk:</b> physically walk around your room, and the virtual camera follows (needs ARCore).</li>
+   <li>Zoom slider = lens in mm. White button saves the shot.</li>
+  </ul>
+  <div class="st" id="caps">Checking your phone…</div>
+  <button id="bStart">Start</button>
+ </div></div>
+</div>
+<script type="module">
+import * as THREE from './three.module.min.js';
+const $=id=>document.getElementById(id);
+const D2R=THREE.MathUtils.DEG2RAD, R2D=THREE.MathUtils.RAD2DEG;
+const RX=2.5, RZ=2, RH=2.7;              // room half-width (x), half-depth (z), height
+const FIG=new THREE.Vector3(0,1.5,0);   // what "Face figure" aims at
+
+/* ---------- renderer / scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+renderer.xr.enabled=true;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0f1418);
+const world=new THREE.Group(); world.matrixAutoUpdate=false; scene.add(world);
+const camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.03,100); scene.add(camera);
+
+/* ---------- textures ---------- */
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const floorTex=canvasTex(512,512,(g)=>{const rows=8,h=64;for(let r=0;r<rows;r++){let x=-((r*137)%300);while(x<512){const w=170+rnd()*210;g.fillStyle=`hsl(${28+rnd()*6},${38+rnd()*12}%,${46+rnd()*12}%)`;g.fillRect(x,r*h,w,h);
+ g.strokeStyle='rgba(70,40,15,.13)';for(let i=0;i<7;i++){const y=r*h+rnd()*h;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+w*.3,y+3,x+w*.6,y-3,x+w,y);g.stroke()}
+ g.fillStyle='rgba(40,22,8,.55)';g.fillRect(x,r*h,2,h);x+=w}g.fillStyle='rgba(40,22,8,.5)';g.fillRect(0,r*h,512,2)}});
+floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(2.5,2.5);
+const skyTex=canvasTex(4,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#5d8fd6');gr.addColorStop(.55,'#a9c9ee');gr.addColorStop(1,'#f3e7cf');g.fillStyle=gr;g.fillRect(0,0,w,h)});
+const artTex=canvasTex(256,192,(g,w,h)=>{g.fillStyle='#efe6d6';g.fillRect(0,0,w,h);g.fillStyle='#d9573b';g.beginPath();g.arc(90,95,52,0,7);g.fill();g.fillStyle='#24476b';g.fillRect(140,40,70,110);g.fillStyle='#e8b33c';g.fillRect(40,150,180,14)});
+const rugTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#8c3b3b';g.fillRect(0,0,w,h);g.strokeStyle='#e0c58f';g.lineWidth=8;g.strokeRect(16,16,w-32,h-32);g.lineWidth=3;g.strokeRect(34,34,w-68,h-68);g.fillStyle='#5a2427';g.beginPath();g.moveTo(128,70);g.lineTo(186,128);g.lineTo(128,186);g.lineTo(70,128);g.fill()});
+
+/* ---------- materials ---------- */
+const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.85,...o});
+const mWall=M(0xe9e4da), mTrim=M(0xffffff,{roughness:.6}), mWood=M(0x8a5a35,{roughness:.6}), mCeil=M(0xf4f2ee);
+function mesh(geo,mat,x=0,y=0,z=0,parent=world,shadow=true){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=shadow;parent.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+
+/* ---------- room ---------- */
+mesh(new THREE.PlaneGeometry(RX*2,RZ*2),M(0xffffff,{map:floorTex,roughness:.7}),0,0,0).rotation.x=-Math.PI/2;
+mesh(new THREE.PlaneGeometry(RX*2,RZ*2),mCeil,0,RH,0).rotation.x=Math.PI/2;
+// a wall with an optional rectangular hole; inner face at local z=0 facing +z, local x runs along the wall
+function wall(len,hole){const g=new THREE.Group(),T=.12;
+ const add=(x0,x1,y0,y1)=>{if(x1-x0<.001||y1-y0<.001)return;mesh(box(x1-x0,y1-y0,T),mWall,(x0+x1)/2,(y0+y1)/2,-T/2,g)};
+ if(!hole)add(-len/2,len/2,0,RH);else{const a=hole.c-hole.w/2,b=hole.c+hole.w/2;add(-len/2,a,0,RH);add(b,len/2,0,RH);add(a,b,0,hole.b);add(a,b,hole.b+hole.h,RH)}
+ world.add(g);return g}
+const WIN={c:.6,b:.9,w:1.6,h:1.35}, DOOR={c:-.8,b:0,w:.9,h:2.05};
+const back=wall(RX*2+.24,WIN);back.position.set(0,0,-RZ);
+const front=wall(RX*2+.24);front.position.set(0,0,RZ);front.rotation.y=Math.PI;
+const left=wall(RZ*2,DOOR);left.position.set(-RX,0,0);left.rotation.y=Math.PI/2;
+const right=wall(RZ*2);right.position.set(RX,0,0);right.rotation.y=-Math.PI/2;
+// window frame, cross bars, sill and glass (children of the back wall)
+{const f=.06,d=.14,{c,b,w,h}=WIN;
+ mesh(box(w+2*f,f,d),mTrim,c,b+h+f/2,-.06,back);mesh(box(w+2*f,f,d),mTrim,c,b-f/2,-.06,back);
+ mesh(box(f,h,d),mTrim,c-w/2-f/2,b+h/2,-.06,back);mesh(box(f,h,d),mTrim,c+w/2+f/2,b+h/2,-.06,back);
+ mesh(box(.035,h,.05),mTrim,c,b+h/2,-.06,back);mesh(box(w,.035,.05),mTrim,c,b+h*.6,-.06,back);
+ mesh(box(w+.3,.04,.22),mTrim,c,b-.02,.04,back);
+ const glass=mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({color:0xcfe6ff,transparent:true,opacity:.12,roughness:.05,depthWrite:false}),c,b+h/2,-.06,back,false);glass.renderOrder=2}
+// door with frame and handle (children of the left wall)
+{const f=.07,{c,w,h}=DOOR;
+ mesh(box(w+2*f,f,.16),mTrim,c,h+f/2,-.06,left);mesh(box(f,h,.16),mTrim,c-w/2-f/2,h/2,-.06,left);mesh(box(f,h,.16),mTrim,c+w/2+f/2,h/2,-.06,left);
+ const door=mesh(box(w-.01,h-.01,.045),mWood,c,h/2,-.05,left);
+ for(const y of[.55,1.45])mesh(box(w-.24,.62,.012),M(0x7a4d2c,{roughness:.6}),0,y-h/2,.028,door);
+ const knob=M(0xc9b27a,{metalness:.8,roughness:.3});mesh(new THREE.SphereGeometry(.032,12,8),knob,w/2-.09,1.0-h/2,.06,door);mesh(new THREE.CylinderGeometry(.012,.012,.05,8),knob,w/2-.09,1.0-h/2,.035,door).rotation.x=Math.PI/2}
+// skirting boards
+for(const [g,len,gap] of [[back,RX*2],[front,RX*2],[right,RZ*2],[left,RZ*2,DOOR]]){
+ const segs=gap?[[-len/2,gap.c-gap.w/2-.07],[gap.c+gap.w/2+.07,len/2]]:[[-len/2,len/2]];
+ for(const[a,b]of segs)mesh(box(b-a,.09,.015),mTrim,(a+b)/2,.045,.0075,g)}
+// picture on the right wall
+{const p=mesh(box(1.0,.75,.03),M(0x2b2b2b),0.2,1.55,.015,right);mesh(new THREE.PlaneGeometry(.9,.65),M(0xffffff,{map:artTex,roughness:.9}),0,0,.016,p,false)}
+// rug
+mesh(new THREE.PlaneGeometry(2.0,1.5),M(0xffffff,{map:rugTex}),0,.004,.1).rotation.x=-Math.PI/2;
+// plant in the front-right corner
+{const g=new THREE.Group();g.position.set(2.05,0,1.55);world.add(g);
+ mesh(new THREE.CylinderGeometry(.17,.13,.36,16),M(0xb8643f),0,.18,0,g);
+ const leaf=M(0x3f7d3a,{roughness:.7});for(let i=0;i<7;i++){const l=mesh(new THREE.SphereGeometry(.16,10,8),leaf,Math.sin(i*2.4)*.12,.5+i*.07,Math.cos(i*2.4)*.12,g);l.scale.set(1,1.6,.5);l.rotation.y=i*2.4}}
+// ceiling lamp
+mesh(new THREE.CylinderGeometry(.22,.22,.04,24),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff1d6,emissiveIntensity:1.5}),0,RH-.03,.3,world,false);
+// outside: sky, lawn, trees
+mesh(new THREE.PlaneGeometry(40,16),new THREE.MeshBasicMaterial({map:skyTex}),0,6,-14,world,false);
+mesh(new THREE.PlaneGeometry(40,12),M(0x6f9a4f),0,-.02,-8,world,false).rotation.x=-Math.PI/2;
+for(const[x,z,s]of[[-3,-7,1.2],[1.5,-9,1.6],[4.5,-6.5,1],[-6,-10,1.8]]){mesh(new THREE.CylinderGeometry(.1*s,.14*s,1.2*s,8),M(0x6b4a2f),x,.6*s,z,world,false);mesh(new THREE.ConeGeometry(.9*s,2.4*s,10),M(0x2f6b3a),x,2.2*s,z,world,false)}
+
+/* ---------- person (simple mannequin, ~1.75 m, facing +z) ---------- */
+const P={};
+{const skin=M(0xe0ac8a,{roughness:.7}),shirt=M(0x3e7cb1),pants=M(0x2c3444),shoe=M(0x1c1c1c),hairM=M(0x3a2618);
+ const cap=(r,len)=>new THREE.CapsuleGeometry(r,len,4,10);
+ const body=new THREE.Group();world.add(body);P.body=body;
+ for(const s of[-1,1]){mesh(box(.1,.07,.27),shoe,s*.1,.035,.04,body);
+  mesh(cap(.062,.36),pants,s*.1,.29,0,body);mesh(cap(.075,.38),pants,s*.1,.71,0,body)}
+ mesh(cap(.15,.12),pants,0,.95,0,body).scale.set(1.15,1,.8);
+ const torso=new THREE.Group();torso.position.y=1.0;body.add(torso);P.torso=torso;
+ mesh(cap(.16,.3),shirt,0,.27,0,torso).scale.set(1.18,1,.72);
+ mesh(new THREE.CylinderGeometry(.045,.05,.1,10),skin,0,.53,0,torso);
+ const head=new THREE.Group();head.position.y=.58;torso.add(head);P.head=head;
+ mesh(new THREE.SphereGeometry(.105,20,14),skin,0,.08,0,head).scale.set(.92,1.12,1);
+ const hair=mesh(new THREE.SphereGeometry(.112,20,10,0,Math.PI*2,0,Math.PI*.55),hairM,0,.095,-.008,head);hair.scale.set(.95,1.08,1.04);hair.rotation.x=-.25;
+ mesh(new THREE.SphereGeometry(.014,8,6),skin,0,.065,.1,head);
+ for(const s of[-1,1])mesh(new THREE.SphereGeometry(.011,8,6),M(0x111111),s*.035,.095,.088,head,false);
+ P.arms=[];for(const s of[-1,1]){const sh=new THREE.Group();sh.position.set(s*.215,.43,0);torso.add(sh);sh.rotation.z=s*.08;
+  mesh(cap(.048,.22),shirt,0,-.14,0,sh);const el=new THREE.Group();el.position.y=-.29;sh.add(el);el.rotation.x=-.15;
+  mesh(cap(.04,.22),skin,0,-.14,0,el);mesh(new THREE.SphereGeometry(.045,10,8),skin,0,-.3,.01,el).scale.set(.8,1.1,.6);P.arms.push(sh)}}
+function animatePerson(t){P.torso.scale.y=1+.012*Math.sin(t*1.6);P.head.rotation.y=.55*Math.sin(t*.35);P.head.rotation.x=.08*Math.sin(t*.5+1);
+ P.arms.forEach((a,i)=>a.rotation.x=.08*Math.sin(t*.9+i*Math.PI));P.body.rotation.y=.12*Math.sin(t*.2)}
+
+/* ---------- lights ---------- */
+world.add(new THREE.HemisphereLight(0xeef3ff,0xcbb8a0,1.5));
+const sun=new THREE.DirectionalLight(0xfff0d8,6.0);sun.position.set(2.5,4.5,-7);sun.target.position.set(-.3,0,.8);
+sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:1,far:20});sun.shadow.bias=-.0005;sun.shadow.normalBias=.02;
+world.add(sun,sun.target);
+const lamp=new THREE.PointLight(0xffe2b8,3.5,0,1.6);lamp.position.set(0,RH-.15,.3);world.add(lamp);
+
+/* ---------- state ---------- */
+const S={gyro:true,yaw:0,pitch:0,yawOff:0,focal:28,frozen:null,anim:true,
+ pos:new THREE.Vector3(.8,1.55,1.6)};
+const Y=new THREE.Vector3(0,1,0);
+const headingOf=q=>{const f=new THREE.Vector3(0,0,-1).applyQuaternion(q);if(Math.hypot(f.x,f.z)<.15)f.set(0,1,0).applyQuaternion(q);return Math.atan2(-f.x,-f.z)};
+const yawTo=(from,to)=>Math.atan2(-(to.x-from.x),-(to.z-from.z));
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+S.yaw=yawTo(S.pos,FIG);S.pitch=Math.atan2(FIG.y-S.pos.y,Math.hypot(FIG.x-S.pos.x,FIG.z-S.pos.z));
+camera.position.copy(S.pos);camera.quaternion.setFromEuler(new THREE.Euler(S.pitch,S.yaw,0,'YXZ'));
+
+/* ---------- gyro (DeviceOrientation -> camera quaternion) ---------- */
+const dev={a:0,b:0,g:0,ok:false};
+addEventListener('deviceorientation',e=>{if(e.alpha==null&&e.beta==null)return;dev.a=e.alpha||0;dev.b=e.beta||0;dev.g=e.gamma||0;
+ if(!dev.ok){dev.ok=true;if(S.gyro)needCenter=true}});
+const _e=new THREE.Euler(),_q0=new THREE.Quaternion(),_q1=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),_z=new THREE.Vector3(0,0,1);
+function deviceQuat(out){const o=(screen.orientation?.angle??window.orientation??0)*D2R;
+ _e.set(dev.b*D2R,dev.a*D2R,-dev.g*D2R,'YXZ');out.setFromEuler(_e);out.multiply(_q1);out.multiply(_q0.setFromAxisAngle(_z,-o));return out}
+const qDev=new THREE.Quaternion(),qT=new THREE.Quaternion(),qY=new THREE.Quaternion();
+function gyroTarget(out){deviceQuat(qDev);qY.setFromAxisAngle(Y,S.yawOff);return out.copy(qY).multiply(qDev)}
+let needCenter=false;
+const useGyro=()=>S.gyro&&dev.ok;
+
+/* ---------- touch input ---------- */
+function stick(el){const s={x:0,y:0,id:null},k=el.querySelector('.knob');
+ const upd=e=>{const r=el.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}s.x=x;s.y=y;k.style.transform=`translate(${x*R*.6}px,${y*R*.6}px)`};
+ el.addEventListener('pointerdown',e=>{s.id=e.pointerId;el.setPointerCapture(e.pointerId);upd(e);e.preventDefault()});
+ el.addEventListener('pointermove',e=>{if(e.pointerId===s.id)upd(e)});
+ const end=e=>{if(e.pointerId!==s.id)return;s.id=null;s.x=s.y=0;k.style.transform=''};
+ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);return s}
+const L=stick($('stickL')),R=stick($('stickR'));
+const curve=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.08)/.92,1.6);
+const keys={};addEventListener('keydown',e=>keys[e.code]=1);addEventListener('keyup',e=>keys[e.code]=0);
+function inputs(){const k=c=>keys[c]?1:0;
+ return{fwd:-curve(L.y)+k('KeyW')-k('KeyS'),side:curve(L.x)+k('KeyD')-k('KeyA'),up:-curve(R.y)+k('KeyE')-k('KeyQ'),turn:-curve(R.x)+k('ArrowLeft')-k('ArrowRight')}}
+// drag on the scene to look around (with gyro on: horizontal only)
+{let id=null,lx=0,ly=0;const c=renderer.domElement;
+ c.addEventListener('pointerdown',e=>{id=e.pointerId;lx=e.clientX;ly=e.clientY;c.setPointerCapture(id)});
+ c.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;unfreeze();
+  const f=.0045*(S.focal/28)**-.5;if(useGyro())S.yawOff+=dx*f;else{S.yaw+=dx*f;S.pitch=THREE.MathUtils.clamp(S.pitch+dy*f,-1.5,1.5)}});
+ const up=e=>{if(e.pointerId===id)id=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up)}
+
+/* ---------- lens ---------- */
+function applyFov(){const sensor=camera.aspect>=1?24:36;camera.fov=2*Math.atan(sensor/2/S.focal)*R2D;camera.updateProjectionMatrix();$('focalVal').textContent=S.focal+'mm'}
+$('focal').addEventListener('input',e=>{S.focal=+e.target.value;applyFov()});
+function onResize(){if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;applyFov()}
+addEventListener('resize',onResize);applyFov();
+
+/* ---------- AR walk (WebXR immersive-ar) ---------- */
+// The XR session tracks the phone in real space. "rig" maps that real space into the virtual room:
+// virtual = rig.pos + rotY(rig.yaw) * (rig.s * real). Implemented by giving the world group the inverse transform.
+const rig={pos:new THREE.Vector3(),yaw:0,s:1};
+const xr={on:false,align:null,p:new THREE.Vector3(),q:new THREE.Quaternion(),vPos:new THREE.Vector3(),vQ:new THREE.Quaternion()};
+const _m=new THREE.Matrix4(),_v=new THREE.Vector3();
+function updateWorldMatrix(){if(!xr.on){world.matrix.identity()}else{world.matrix.makeTranslation(-rig.pos.x,-rig.pos.y,-rig.pos.z);
+ world.matrix.premultiply(_m.makeRotationY(-rig.yaw));world.matrix.premultiply(_m.makeScale(1/rig.s,1/rig.s,1/rig.s))}world.matrixWorldNeedsUpdate=true}
+function virtualFromReal(){xr.vPos.copy(xr.p).multiplyScalar(rig.s).applyAxisAngle(Y,rig.yaw).add(rig.pos);xr.vQ.setFromAxisAngle(Y,rig.yaw).multiply(xr.q)}
+function setRig(yaw,s){virtualFromReal();const keep=xr.vPos.clone();rig.yaw=yaw;rig.s=s;rig.pos.copy(keep).sub(_v.copy(xr.p).multiplyScalar(s).applyAxisAngle(Y,yaw))}
+async function startAR(){
+ try{const session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local'],optionalFeatures:['dom-overlay'],domOverlay:{root:$('ui')}});
+  renderer.xr.setReferenceSpaceType('local');await renderer.xr.setSession(session);
+  xr.on=true;xr.align={pos:camera.position.clone(),yaw:headingOf(camera.quaternion)};unfreeze();
+  document.body.classList.add('xr');markScale();
+  if(!session.domOverlayState)toast('No on-screen controls in AR on this browser; tap Back to exit.');
+  session.addEventListener('end',()=>{xr.on=false;document.body.classList.remove('xr');
+   camera.position.copy(xr.vPos);camera.quaternion.copy(xr.vQ);camera.scale.set(1,1,1);S.pos.copy(xr.vPos);
+   const e=new THREE.Euler().setFromQuaternion(xr.vQ,'YXZ');S.yaw=e.y;S.pitch=e.x;if(dev.ok)S.yawOff+=wrap(headingOf(xr.vQ)-headingOf(gyroTarget(qT)));
+   updateWorldMatrix();setTimeout(onResize,50)})
+ }catch(err){toast('Could not start AR: '+err.message)}}
+$('bAR').onclick=startAR;
+$('bExitAR').onclick=()=>renderer.xr.getSession()?.end();
+const markScale=()=>document.querySelectorAll('.bScale').forEach(b=>b.classList.toggle('on',+b.dataset.s===rig.s));
+document.querySelectorAll('.bScale').forEach(b=>b.onclick=()=>{setRig(rig.yaw,+b.dataset.s);markScale();toast(`Your steps now count ${b.dataset.s}× in the room`)});
+
+/* ---------- shots ---------- */
+let shots=[];try{shots=JSON.parse(localStorage.getItem('roomcam.shots')||'[]')}catch{}
+const saveShots=()=>{try{localStorage.setItem('roomcam.shots',JSON.stringify(shots))}catch{toast('Storage full: thumbnails may be lost')}};
+let pendingShot=false;
+function currentPose(){return xr.on?{p:xr.vPos,q:xr.vQ}:{p:camera.position,q:camera.quaternion}}
+function takeShot(){const{p,q}=currentPose();const e=new THREE.Euler().setFromQuaternion(q,'YXZ');let thumb=null;
+ if(!xr.on){const c=document.createElement('canvas'),src=renderer.domElement;c.width=192;c.height=Math.round(192*src.height/src.width);c.getContext('2d').drawImage(src,0,0,c.width,c.height);thumb=c.toDataURL('image/jpeg',.72)}
+ const n=(shots.reduce((m,s)=>Math.max(m,s.n||0),0))+1;
+ shots.push({n,name:'Shot '+n,mode:xr.on?'ar':(useGyro()?'gyro':'touch'),position:[p.x,p.y,p.z].map(v=>+v.toFixed(3)),quaternion:[q.x,q.y,q.z,q.w].map(v=>+v.toFixed(4)),
+  yawDeg:+(e.y*R2D).toFixed(1),pitchDeg:+(e.x*R2D).toFixed(1),rollDeg:+(e.z*R2D).toFixed(1),focalMm:xr.on?null:S.focal,aspect:+(innerWidth/innerHeight).toFixed(3),time:new Date().toISOString(),thumb});
+ saveShots();renderList();const f=$('flash');f.style.transition='none';f.style.opacity=.8;requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0});toast('Saved shot '+n)}
+$('shutter').onclick=()=>{pendingShot=true};
+function renderList(){$('nShots').textContent=shots.length;const L=$('list');L.innerHTML='';
+ if(!shots.length){L.innerHTML='<div style="color:var(--mute);padding:14px 0">No shots yet. Tap the white button to save one.</div>';return}
+ [...shots].reverse().forEach(s=>{const d=document.createElement('div');d.className='shot';
+  d.innerHTML=`${s.thumb?`<img src="${s.thumb}">`:'<div class="ph">AR</div>'}<div class="t"><b>${s.name}</b><br>${s.focalMm?s.focalMm+'mm · ':''}${s.mode}<br>x ${s.position[0].toFixed(2)} y ${s.position[1].toFixed(2)} z ${s.position[2].toFixed(2)}</div>`;
+  const v=document.createElement('button');v.textContent='View';v.onclick=()=>viewShot(s);
+  const x=document.createElement('button');x.textContent='✕';x.onclick=()=>{shots=shots.filter(o=>o!==s);saveShots();renderList()};
+  d.append(v,x);L.append(d)})}
+function viewShot(s){if(xr.on){toast('Exit AR to view a saved shot');return}
+ $('sheet').hidden=true;S.frozen=s;camera.position.fromArray(s.position);S.pos.copy(camera.position);camera.quaternion.fromArray(s.quaternion);
+ if(s.focalMm){S.focal=s.focalMm;$('focal').value=s.focalMm;applyFov()}$('frozenName').textContent=s.name;$('frozen').hidden=false}
+function unfreeze(){if(!S.frozen)return;const q=camera.quaternion;
+ if(dev.ok)S.yawOff+=wrap(headingOf(q)-headingOf(gyroTarget(qT)));const e=new THREE.Euler().setFromQuaternion(q,'YXZ');S.yaw=e.y;S.pitch=e.x;
+ S.frozen=null;$('frozen').hidden=true}
+$('bResume').onclick=unfreeze;
+$('bShots').onclick=()=>{renderList();$('sheet').hidden=!$('sheet').hidden};
+$('bClose').onclick=()=>$('sheet').hidden=true;
+$('bClear').onclick=()=>{if(shots.length&&confirm('Delete all saved shots?')){shots=[];saveShots();renderList()}};
+$('bCopy').onclick=async()=>{const txt=JSON.stringify(shots.map(({thumb,...r})=>r),null,1);
+ try{await navigator.clipboard.writeText(txt);toast('Copied '+shots.length+' shots as JSON')}catch{const t=document.createElement('textarea');t.value=txt;document.body.append(t);t.select();document.execCommand('copy');t.remove();toast('Copied')}};
+renderList();
+
+/* ---------- buttons ---------- */
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,2600)}
+$('bGyro').onclick=()=>{unfreeze();if(S.gyro){const e=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');S.yaw=e.y;S.pitch=e.x;S.gyro=false}
+ else{if(!dev.ok){toast('No gyro data from this device');return}S.gyro=true;S.yawOff+=wrap(headingOf(camera.quaternion)-headingOf(gyroTarget(qT)))}
+ $('bGyro').classList.toggle('on',S.gyro)};
+function faceFigure(){unfreeze();
+ if(xr.on){virtualFromReal();setRig(rig.yaw+wrap(yawTo(xr.vPos,FIG)-headingOf(xr.vQ)),rig.s);return}
+ const p=camera.position,h=yawTo(p,FIG);
+ if(useGyro())S.yawOff+=wrap(h-headingOf(gyroTarget(qT)));else{S.yaw=h;S.pitch=Math.atan2(FIG.y-p.y,Math.hypot(FIG.x-p.x,FIG.z-p.z))}}
+$('bCenter').onclick=faceFigure;
+$('bGrid').onclick=()=>{$('grid').hidden=!$('grid').hidden;$('bGrid').classList.toggle('on',!$('grid').hidden)};
+$('bAnim').onclick=()=>{S.anim=!S.anim;$('bAnim').classList.toggle('on',S.anim)};
+$('bStart').onclick=async()=>{
+ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){try{await DeviceOrientationEvent.requestPermission()}catch{}}
+ $('intro').hidden=true;
+ setTimeout(()=>{if(!dev.ok){S.gyro=false;$('bGyro').classList.remove('on');toast('No gyro data: drag the screen to look around')}},1200)};
+(async()=>{let ar=false;try{ar=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))}catch{}
+ $('bAR').hidden=!ar;
+ $('caps').innerHTML=(window.isSecureContext?'':'⚠ Not HTTPS: sensors are blocked.<br>')+
+  (ar?'✅ <b>AR walk is supported</b> on this device (ARCore found).':'❌ AR walk not available here (no ARCore/WebXR in this browser). Gyro mode still works.')})();
+
+/* ---------- main loop ---------- */
+const clock=new THREE.Clock();let hudT=0,animT=0;
+renderer.setAnimationLoop((t,frame)=>{
+ const dt=Math.min(clock.getDelta(),.1);if(S.anim){animT+=dt;animatePerson(animT)}
+ const inp=inputs(),moving=inp.fwd||inp.side||inp.up||inp.turn;
+ if(moving)unfreeze();
+ if(xr.on&&frame){
+  const pose=frame.getViewerPose(renderer.xr.getReferenceSpace());
+  if(pose){const o=pose.transform;xr.p.set(o.position.x,o.position.y,o.position.z);xr.q.set(o.orientation.x,o.orientation.y,o.orientation.z,o.orientation.w);
+   if(xr.align){rig.yaw=xr.align.yaw-headingOf(xr.q);rig.pos.copy(xr.align.pos).sub(_v.copy(xr.p).multiplyScalar(rig.s).applyAxisAngle(Y,rig.yaw));xr.align=null}
+   if(moving){virtualFromReal();const h=headingOf(xr.vQ);
+    rig.pos.x+=(-Math.sin(h)*inp.fwd+Math.cos(h)*inp.side)*dt;rig.pos.z+=(-Math.cos(h)*inp.fwd-Math.sin(h)*inp.side)*dt;rig.pos.y+=inp.up*.6*dt;
+    if(inp.turn)setRig(rig.yaw+inp.turn*1.2*dt,rig.s)}
+   virtualFromReal()}
+ }else if(!xr.on&&!S.frozen){
+  if(needCenter){needCenter=false;faceFigure()}
+  const q=camera.quaternion,h=headingOf(q),p=S.pos;
+  p.x+=(-Math.sin(h)*inp.fwd+Math.cos(h)*inp.side)*dt;p.z+=(-Math.cos(h)*inp.fwd-Math.sin(h)*inp.side)*dt;p.y+=inp.up*.6*dt;
+  p.x=THREE.MathUtils.clamp(p.x,-RX+.15,RX-.15);p.z=THREE.MathUtils.clamp(p.z,-RZ+.15,RZ-.15);p.y=THREE.MathUtils.clamp(p.y,.1,RH-.1);
+  camera.position.copy(p);
+  if(useGyro()){S.yawOff+=inp.turn*1.2*dt;q.slerp(gyroTarget(qT),.55)}
+  else{S.yaw+=inp.turn*1.2*dt;q.setFromEuler(new THREE.Euler(S.pitch,S.yaw,0,'YXZ'))}
+ }
+ updateWorldMatrix();
+ renderer.render(scene,camera);
+ if(pendingShot){pendingShot=false;takeShot()}
+ if((hudT+=dt)>.1){hudT=0;const{p,q}=currentPose();const e=new THREE.Euler().setFromQuaternion(q,'YXZ');
+  $('hud').textContent=`${xr.on?'AR walk '+rig.s+'×':S.frozen?'shot':useGyro()?'gyro':'touch'}  ${xr.on?'':S.focal+'mm'}\nx ${p.x.toFixed(2)}  y ${p.y.toFixed(2)}  z ${p.z.toFixed(2)}\nyaw ${(e.y*R2D).toFixed(0)}°  pitch ${(e.x*R2D).toFixed(0)}°  roll ${(e.z*R2D).toFixed(0)}°`}
+});
+</script>
+</body></html>
